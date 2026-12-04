@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const mongoose = require("mongoose");
@@ -6,12 +7,16 @@ const User = require("../models/User");
 
 async function seedAdmin() {
   try {
-    if (!process.env.MONGO_URI) throw new Error("MONGO_URI is missing");
+    if (!process.env.MONGO_URI) {
+      throw new Error("MONGO_URI is missing");
+    }
 
     const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+
     if (!ADMIN_NAME || !ADMIN_EMAIL || !ADMIN_PASSWORD) {
       throw new Error("Set ADMIN_NAME, ADMIN_EMAIL and ADMIN_PASSWORD in .env");
     }
+
     if (ADMIN_PASSWORD.length < 12) {
       throw new Error("Use an admin password of at least 12 characters");
     }
@@ -21,21 +26,27 @@ async function seedAdmin() {
     const email = ADMIN_EMAIL.trim().toLowerCase();
     const existing = await User.findOne({ email });
 
+    const hashedPassword = await bcrypt.hash(ADMIN_PASSWORD, 12);
+
     if (existing) {
-      console.log("An account with this admin email already exists. No changes made.");
-      return;
+      existing.name = ADMIN_NAME;
+      existing.password = hashedPassword;
+      existing.role = "admin";
+
+      await existing.save();
+
+      console.log("Admin account password updated successfully.");
+    } else {
+      await User.create({
+        name: ADMIN_NAME,
+        email,
+        password: hashedPassword,
+        role: "admin",
+        interests: []
+      });
+
+      console.log(`Admin account created: ${email}`);
     }
-
-    const password = await bcrypt.hash(ADMIN_PASSWORD, 12);
-    await User.create({
-      name: ADMIN_NAME,
-      email,
-      password,
-      role: "admin",
-      interests: []
-    });
-
-    console.log(`Admin account created: ${email}`);
   } catch (error) {
     console.error("Admin seed failed:", error.message);
     process.exitCode = 1;
